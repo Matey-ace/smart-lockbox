@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartLockbox · 加密 AI 控锁控制台</title>
+<style>
+  :root {
+    --bg: #0f0d0b;
+    --panel: #191512;
+    --panel2: #221c17;
+    --border: #3a3026;
+    --gold: #d4a857;
+    --gold-dim: #9e7b3b;
+    --text: #f3ede2;
+    --muted: #9f917f;
+    --red: #e06c75;
+    --green: #7ec699;
+    --blue: #61afef;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(circle at top, #1d1712 0%, var(--bg) 55%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif;
+    min-height: 100vh;
+  }
+  header {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    padding: 12px 18px; border-bottom: 1px solid var(--border); background: rgba(20,16,13,0.92);
+    position: sticky; top: 0; z-index: 20; backdrop-filter: blur(8px);
+  }
+  .brand { font-size: 17px; font-weight: 700; color: var(--gold); letter-spacing: 0.4px; }
+  .conn-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .pill {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel2); color: var(--muted);
+  }
+  .pill.on { border-color: var(--green); color: var(--green); }
+  .grid {
+    max-width: 1220px; margin: 16px auto; padding: 0 14px;
+    display: grid; grid-template-columns: 390px 1fr; gap: 16px;
+  }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 15px;
+  }
+  .card h2 {
+    margin: 0 0 12px; font-size: 14px; color: var(--gold);
+    border-bottom: 1px solid var(--border); padding-bottom: 8px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat { background: #13100e; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+  .stat .k { font-size: 11px; color: var(--muted); }
+  .stat .v { font-size: 17px; font-weight: 700; margin-top: 3px; }
+  .locked { color: var(--red); }
+  .unlocked { color: var(--green); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  input, select, textarea, button {
+    font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border);
+    background: #120f0d; color: var(--text); padding: 8px 10px;
+  }
+  input, select, textarea { width: 100%; }
+  .row > input { flex: 1; min-width: 90px; width: auto; }
+  button {
+    cursor: pointer; background: #26201a; font-weight: 600; transition: 0.15s; white-space: nowrap;
+  }
+  button:hover { border-color: var(--gold); }
+  button.primary { background: var(--gold); color: #19140e; border-color: var(--gold); }
+  button.danger { background: #3f1c1e; border-color: #823135; color: #ffd4d7; }
+  button.ok { background: #193823; border-color: #2c683f; color: #bcf2cb; }
+  button.ble { background: #172b42; border-color: #2f5c8f; color: #bfe0ff; }
+  details { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 8px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--gold); font-weight: 600; }
+  .field { margin-top: 8px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+
+  .chat-wrap { display: flex; flex-direction: column; height: calc(100vh - 96px); min-height: 540px; }
+  .chat-log {
+    flex: 1; overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px;
+    background: #120f0d; border: 1px solid var(--border); border-radius: 10px;
+  }
+  .msg { max-width: 86%; padding: 10px 12px; border-radius: 12px; line-height: 1.55; font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+  .msg.user { align-self: flex-end; background: #2c2319; border: 1px solid var(--gold-dim); }
+  .msg.ai { align-self: flex-start; background: #1d1916; border: 1px solid var(--border); }
+  .msg.sys { align-self: center; font-size: 12px; color: var(--muted); background: transparent; border: none; padding: 2px 6px; }
+  .msg img.thumb { max-width: 220px; max-height: 180px; border-radius: 8px; display: block; margin-top: 6px; border: 1px solid var(--border); }
+  .cmd-chip {
+    display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 6px;
+    font-size: 12px; background: #1b2d22; border: 1px solid #356c49; color: var(--green);
+  }
+  .cmd-chip.err { background: #3b1c1f; border-color: #7c3036; color: var(--red); }
+  .composer { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .img-preview { display: none; align-items: center; gap: 8px; font-size: 12px; color: var(--gold); }
+  .img-preview img { height: 42px; border-radius: 6px; border: 1px solid var(--gold-dim); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">🔒 SmartLockbox · 加密 AI 定时锁盒</div>
+  <div class="conn-bar">
+    <span class="pill" id="connBadge">未连接设备</span>
+    <button class="ble" onclick="connectBle()">🔵 连接蓝牙 (BLE)</button>
+    <input id="wifiHost" value="192.168.4.1" style="width:140px" placeholder="Wi-Fi IP / lockbox.local">
+    <button onclick="connectWifi()">📶 连接 Wi-Fi</button>
+  </div>
+</header>
+
+<main class="grid">
+  <section style="display:flex;flex-direction:column;gap:14px">
+    <div class="card">
+      <h2>
+        <span>设备实时状态与开关控制</span>
+        <button onclick="refreshStatus(true)" style="padding:4px 8px;font-size:12px">刷新</button>
+      </h2>
+      <div class="stats">
+        <div class="stat"><div class="k">锁状态</div><div class="v" id="stLock">--</div></div>
+        <div class="stat"><div class="k">剩余倒计时</div><div class="v" id="stRem">--:--:--</div></div>
+        <div class="stat"><div class="k">盒盖感应</div><div class="v" id="stLid">--</div></div>
+        <div class="stat"><div class="k">Wi-Fi / 舵机 / 霍尔</div><div class="v" id="stRaw">--</div></div>
+      </div>
+
+      <div class="row">
+        <button class="danger" onclick="sendDev({cmd:'lock',seconds:0})">上锁 (常锁)</button>
+        <button class="ok" onclick="sendDev({cmd:'unlock'})">立即解锁</button>
+      </div>
+      <div class="row">
+        <input id="lockSec" type="number" value="60" min="1" max="86400">
+        <button class="primary" onclick="sendDev({cmd:'lock',seconds:Math.max(1,parseInt(lockSec.value||60,10))})">定时上锁(秒)</button>
+        <button onclick="sendDev({cmd:'add',seconds:60})">+1分</button>
+        <button onclick="sendDev({cmd:'sub',seconds:60})">-1分</button>
+      </div>
+
+      <details>
+        <summary>霍尔校准 / Wi-Fi 配网 / v2 密钥与 OTA 高级设置</summary>
+        <div class="row">
+          <button onclick="sendDev({cmd:'hall',mode:'open'})">霍尔开盖基准</button>
+          <button onclick="sendDev({cmd:'hall',mode:'closed'})">霍尔合盖校准</button>
+        </div>
+        <div class="row">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+            <input id="reqClosed" type="checkbox" style="width:auto" onchange="sendDev({cmd:'config',requireClosedToLock:this.checked})">
+            上锁前必须合盖（防空锁）
+          </label>
+        </div>
+        <div class="row">
+          <input id="cfgSsid" placeholder="家里 Wi-Fi 名 (2.4G)">
+          <input id="cfgPass" type="password" placeholder="Wi-Fi 密码">
+          <button onclick="saveWifi()">下发配网</button>
+        </div>
+        <div class="row">
+          <button class="ok" onclick="sendDev({cmd:'wifi_on',minutes:15})">📶 临时开启 Wi-Fi (v2)</button>
+          <button class="danger" onclick="sendDev({cmd:'wifi_off'})">关闭 Wi-Fi 省电 (v2)</button>
+        </div>
+        <div class="field">
+          <label>v2 加密密钥（当前已封箱的 v1 固件无需填写）</label>
+          <div class="row" style="margin-top:0">
+            <input id="devKey" type="password" placeholder="SLB-K9X4-7M2Q-V8P3-R6W1">
+            <button onclick="toggleKeyVis()">显示/隐藏</button>
+            <button onclick="saveDevKeyLocal()">保存</button>
+          </div>
+        </div>
+        <div class="row">
+          <input id="newDevKey" placeholder="输入新设备密钥 (6~64位)">
+          <button class="primary" onclick="changeDeviceKey()">修改设备密钥</button>
+        </div>
+        <div class="row">
+          <input type="file" id="otaBin" accept=".bin">
+          <button class="primary" onclick="uploadOta()">Wi-Fi OTA 升级</button>
+        </div>
+        <div class="sub" id="otaStatus">OTA 说明：仅刷入过 v2 固件的设备支持此项。</div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>
+        <span>舵机角度单独调节 & 校准</span>
+        <span class="sub" style="margin:0">解锁 <b id="savedUnlockAng">--</b>° · 上锁 <b id="savedLockAng">--</b>°</span>
+      </h2>
+      <div class="row" style="margin-top:0">
+        <input type="range" id="servoDeg" min="0" max="180" value="0" oninput="onServoSlide(this.value)">
+        <span id="degLbl" style="min-width:40px;font-weight:700;text-align:right">0°</span>
+        <button class="primary" onclick="sendServoAngle()">立即转动</button>
+      </div>
+      <div class="row">
+        <button onclick="nudgeServo(-5)">-5°</button>
+        <button onclick="nudgeServo(-1)">-1°</button>
+        <button onclick="nudgeServo(1)">+1°</button>
+        <button onclick="nudgeServo(5)">+5°</button>
+        <span class="sub" style="margin:0">点微调会直接动</span>
+      </div>
+      <div class="row">
+        <button class="ok" style="flex:1" onclick="sendServoAngle('unlock')">保存为解锁角度</button>
+        <button class="danger" style="flex:1" onclick="sendServoAngle('lock')">保存为上锁角度</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>自定义 AI 接口配置 (OpenAI 兼容)</h2>
+      <div class="field">
+        <label>接口 Base URL（例如 https://api.deepseek.com/v1 或 http://127.0.0.1:11434/v1）</label>
+        <input id="aiBase" placeholder="https://api.openai.com/v1">
+      </div>
+      <div class="field">
+        <label>API Key</label>
+        <input id="aiKey" type="password" placeholder="sk-...">
+      </div>
+      <div class="field">
+        <label>模型名称</label>
+        <input id="aiModel" placeholder="deepseek-chat / gpt-4o-mini / qwen-vl-max">
+      </div>
+      <div class="field">
+        <label>角色设定 / 系统提示词</label>
+        <textarea id="aiSys" rows="4" placeholder="设定 AI 的性格、说话风格与规则..."></textarea>
+      </div>
+      <div class="row">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer">
+          <input id="injectState" type="checkbox" checked style="width:auto">
+          每次对话自动附带当前锁盒状态
+        </label>
+        <button class="primary" onclick="saveAiCfg()">保存配置</button>
+        <button onclick="clearChat()">清空对话</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card chat-wrap">
+    <h2>
+      <span>AI 对话控锁</span>
+      <span class="sub" id="chatHint">支持文字、图片与自动下发加密锁盒指令</span>
+    </h2>
+    <div class="chat-log" id="chatLog"></div>
+    <div class="composer">
+      <div class="img-preview" id="imgPreview">
+        <img id="imgThumb" src="" alt="预览">
+        <span id="imgName">已附加图片</span>
+        <button onclick="clearImg()" style="padding:3px 8px;font-size:11px">移除</button>
+      </div>
+      <div class="row" style="margin-top:0">
+        <textarea id="userInput" rows="2" placeholder="输入消息...（Ctrl+Enter 或点发送；支持直接粘贴图片）" style="flex:1"></textarea>
+      </div>
+      <div class="row" style="margin-top:0;justify-content:space-between">
+        <div style="display:flex;gap:8px;align-items:center">
+          <input type="file" id="imgFile" accept="image/*" style="display:none" onchange="pickImg(event)">
+          <button onclick="document.getElementById('imgFile').click()">🖼️ 附带图片</button>
+        </div>
+        <button class="primary" id="sendBtn" onclick="sendChat()">发送消息</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+const BLE_SVC = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const BLE_RX  = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+const BLE_TX  = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const DEFAULT_KEY = 'SLB-K9X4-7M2Q-V8P3-R6W1';
+
+// ================= Pure-JS RFC 8439 ChaCha20 + HMAC-SHA256 + Base64 =================
+const K_HASH = new Uint32Array([
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+]);
+const rotr = (v, n) => ((v >>> n) | (v << (32 - n))) >>> 0;
+const rotl = (v, n) => ((v << n) | (v >>> (32 - n))) >>> 0;
+function sha256(bytes) {
+  const len = bytes.length;
+  const padLen = ((len + 9 + 63) >> 6) << 6;
+  const buf = new Uint8Array(padLen);
+  buf.set(bytes);
+  buf[len] = 0x80;
+  const bitHi = Math.floor((len * 8) / 0x100000000);
+  const bitLo = (len * 8) >>> 0;
+  const dv = new DataView(buf.buffer);
+  dv.setUint32(padLen - 8, bitHi, false);
+  dv.setUint32(padLen - 4, bitLo, false);
+  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);
+  const w = new Uint32Array(64);
+  for (let off = 0; off < padLen; off += 64) {
+    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4, false);
+    for (let i = 16; i < 64; i++) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a,b,c,d,e,f,g,h] = H;
+    for (let i = 0; i < 64; i++) {
+      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ ((~e) & g);
+      const t1 = (h + S1 + ch + K_HASH[i] + w[i]) >>> 0;
+      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0]=(H[0]+a)>>>0; H[1]=(H[1]+b)>>>0; H[2]=(H[2]+c)>>>0; H[3]=(H[3]+d)>>>0;
+    H[4]=(H[4]+e)>>>0; H[5]=(H[5]+f)>>>0; H[6]=(H[6]+g)>>>0; H[7]=(H[7]+h)>>>0;
+  }
+  const out = new Uint8Array(32);
+  const odv = new DataView(out.buffer);
+  for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i], false);
+  return out;
+}
+function hmacSha256(keyBytes, msgBytes) {
+  let k = keyBytes.length > 64 ? sha256(keyBytes) : keyBytes;
+  const ipad = new Uint8Array(64 + msgBytes.length);
+  const opad = new Uint8Array(64 + 32);
+  ipad.fill(0x36, 0, 64); opad.fill(0x5c, 0, 64);
+  for (let i = 0; i < k.length; i++) { ipad[i] ^= k[i]; opad[i] ^= k[i]; }
+  ipad.set(msgBytes, 64);
+  opad.set(sha256(ipad), 64);
+  return sha256(opad);
+}
+function qr(s, a, b, c, d) {
+  s[a] = (s[a] + s[b]) >>> 0; s[d] = rotl(s[d] ^ s[a], 16);
+  s[c] = (s[c] + s[d]) >>> 0; s[b] = rotl(s[b] ^ s[c], 12);
+  s[a] = (s[a] + s[b]) >>> 0; s[d] = rotl(s[d] ^ s[a], 8);
+  s[c] = (s[c] + s[d]) >>> 0; s[b] = rotl(s[b] ^ s[c], 7);
+}
+function chacha20Xor(key32, counter, nonce12, data) {
+  const kdv = new DataView(key32.buffer, key32.byteOffset, 32);
+  const ndv = new DataView(nonce12.buffer, nonce12.byteOffset, 12);
+  const out = new Uint8Array(data.length);
+  const st = new Uint32Array(16), wk = new Uint32Array(16), blk = new Uint8Array(64);
+  st[0]=0x61707865; st[1]=0x3320646e; st[2]=0x79622d32; st[3]=0x6b206574;
+  for (let i = 0; i < 8; i++) st[4 + i] = kdv.getUint32(i * 4, true);
+  st[13] = ndv.getUint32(0, true); st[14] = ndv.getUint32(4, true); st[15] = ndv.getUint32(8, true);
+  for (let off = 0; off < data.length; off += 64) {
+    st[12] = (counter + (off >> 6)) >>> 0;
+    wk.set(st);
+    for (let r = 0; r < 10; r++) {
+      qr(wk,0,4,8,12); qr(wk,1,5,9,13); qr(wk,2,6,10,14); qr(wk,3,7,11,15);
+      qr(wk,0,5,10,15); qr(wk,1,6,11,12); qr(wk,2,7,8,13); qr(wk,3,4,9,14);
+    }
+    const bdv = new DataView(blk.buffer);
+    for (let i = 0; i < 16; i++) bdv.setUint32(i * 4, (wk[i] + st[i]) >>> 0, true);
+    const lim = Math.min(64, data.length - off);
+    for (let i = 0; i < lim; i++) out[off + i] = data[off + i] ^ blk[i];
+  }
+  return out;
+}
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function toB64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const a = bytes[i], b = i + 1 < bytes.length ? bytes[i + 1] : 0, c = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const n = (a << 16) | (b << 8) | c;
+    s += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (i + 1 < bytes.length ? B64[(n >> 6) & 63] : '=') + (i + 2 < bytes.length ? B64[n & 63] : '=');
+  }
+  return s;
+}
+function toHex(bytes) { return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
+function fromHex(hex) {
+  const u = new Uint8Array(hex.length >> 1);
+  for (let i = 0; i < u.length; i++) u[i] = parseInt(hex.substr(i * 2, 2), 16);
+  return u;
+}
+function deriveKeys(devKey) {
+  const te = new TextEncoder();
+  return {
+    kEnc: sha256(te.encode('SLB-ENC-V1:' + devKey)),
+    kMac: sha256(te.encode('SLB-MAC-V1:' + devKey))
+  };
+}
+function randHex(nBytes) {
+  const b = new Uint8Array(nBytes);
+  (window.crypto || window.msCrypto).getRandomValues(b);
+  return toHex(b);
+}
+function buildEncryptedEnvelope(devKey, nonceHex, payloadObj, ivHexOpt, padHexOpt) {
+  const { kEnc, kMac } = deriveKeys(devKey);
+  const ivHex = ivHexOpt || randHex(8);
+  const ivBytes = fromHex(ivHex);
+  const nonce12 = new Uint8Array(12);
+  nonce12.set(ivBytes, 4);
+  const plainObj = Object.assign({}, payloadObj, { _p: padHexOpt || randHex(4) });
+  const plainBytes = new TextEncoder().encode(JSON.stringify(plainObj));
+  const cB64 = toB64(chacha20Xor(kEnc, 1, nonce12, plainBytes));
+  const macMsg = new TextEncoder().encode(`v1:${nonceHex}:${ivHex}:${cB64}`);
+  const tagHex = toHex(hmacSha256(kMac, macMsg).slice(0, 16));
+  return { v: 1, n: nonceHex, i: ivHex, c: cB64, t: tagHex };
+}
+function buildOtaAuth(devKey, nonceHex) {
+  const { kMac } = deriveKeys(devKey);
+  const tagHex = toHex(hmacSha256(kMac, new TextEncoder().encode(`v1:${nonceHex}:ota`)).slice(0, 16));
+  return { n: nonceHex, t: tagHex };
+}
+
+let transport = 'none'; // 'ble' | 'wifi' | 'none'
+let bleDevice = null, bleRxChar = null, bleTxChar = null;
+let wifiPollTimer = null;
+let latestState = null;
+let latestNonce = '';
+let latestNonceAt = 0;
+let servoSliderDirty = false;
+let blePendingResolvers = [];
+let pendingImageDataUrl = '';
+let chatHistory = [];
+
+const DEVICE_PROTOCOL_PROMPT = `
+你现在连接并控制着用户的智能实体锁盒硬件。当你需要直接控制锁盒时，请在回复末尾另起一行输出一个 JSON 指令块（只能输出以下格式之一，不要编造不存在的字段）：
+- 定时上锁：\`\`\`lockbox\n{"action":"lock","seconds":60}\n\`\`\`
+- 常锁（无倒计时）：\`\`\`lockbox\n{"action":"lock","seconds":0}\n\`\`\`
+- 立即解锁：\`\`\`lockbox\n{"action":"unlock"}\n\`\`\`
+- 增加锁定时长（秒）：\`\`\`lockbox\n{"action":"add_time","seconds":60}\n\`\`\`
+- 减少锁定时长（秒）：\`\`\`lockbox\n{"action":"sub_time","seconds":60}\n\`\`\`
+仅当对话剧情或用户请求确实需要操作锁盒时才输出该指令块；普通聊天时不要输出。`;
+
+function getDevKey() {
+  return (document.getElementById('devKey').value || '').trim() || DEFAULT_KEY;
+}
+function saveDevKeyLocal() {
+  localStorage.setItem('lockbox_dev_key', getDevKey());
+  addSysMsg('设备访问密钥已保存到本地浏览器');
+}
+function toggleKeyVis() {
+  const el = document.getElementById('devKey');
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function loadAiCfg() {
+  const saved = JSON.parse(localStorage.getItem('lockbox_ai_cfg') || '{}');
+  document.getElementById('aiBase').value = saved.base || 'https://api.deepseek.com/v1';
+  document.getElementById('aiKey').value = saved.key || '';
+  document.getElementById('aiModel').value = saved.model || 'deepseek-chat';
+  document.getElementById('aiSys').value = saved.sys || '你是用户的严厉又体贴的锁盒管理员，说话自然口语化，会根据对话节奏决定是否上锁、加减时长或解锁。';
+  document.getElementById('injectState').checked = saved.inject !== false;
+  document.getElementById('wifiHost').value = saved.wifiHost || '192.168.4.1';
+  document.getElementById('devKey').value = localStorage.getItem('lockbox_dev_key') || DEFAULT_KEY;
+}
+function saveAiCfg() {
+  const cfg = {
+    base: document.getElementById('aiBase').value.trim().replace(/\/+$/, ''),
+    key: document.getElementById('aiKey').value.trim(),
+    model: document.getElementById('aiModel').value.trim(),
+    sys: document.getElementById('aiSys').value,
+    inject: document.getElementById('injectState').checked,
+    wifiHost: document.getElementById('wifiHost').value.trim()
+  };
+  localStorage.setItem('lockbox_ai_cfg', JSON.stringify(cfg));
+  addSysMsg('AI 配置已保存到本地浏览器');
+}
+
+function fmtSec(s) {
+  if (!s || s <= 0) return '00:00:00';
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return [h, m, sec].map(v => String(v).padStart(2, '0')).join(':');
+}
+
+function updateStateUI(st) {
+  if (!st || typeof st !== 'object') return;
+  latestState = st;
+  if (st.nonce) { latestNonce = st.nonce; latestNonceAt = Date.now(); }
+  const stLock = document.getElementById('stLock');
+  stLock.textContent = st.locked ? '已上锁' : '已解锁';
+  stLock.className = 'v ' + (st.locked ? 'locked' : 'unlocked');
+  document.getElementById('stRem').textContent = st.locked ? (st.remainingSec > 0 ? fmtSec(st.remainingSec) : '手动常锁') : '00:00:00';
+  document.getElementById('stLid').textContent = st.lidClosed ? '已合盖' : '未合盖';
+  const wIcon = st.wifiOn === false ? 'Wi-Fi关' : (st.ip ? `Wi-Fi(${st.ip})` : (st.wifiMode || 'Wi-Fi'));
+  document.getElementById('stRaw').textContent = `${wIcon} · ${st.servoAngle ?? '--'}° / ${st.hallMv ?? '--'}mV`;
+  const rc = document.getElementById('reqClosed');
+  if (rc) rc.checked = !!st.requireClosedToLock;
+  const su = document.getElementById('savedUnlockAng');
+  const sl = document.getElementById('savedLockAng');
+  if (su) su.textContent = st.unlockAngle ?? '--';
+  if (sl) sl.textContent = st.lockAngle ?? '--';
+  if (!servoSliderDirty && st.servoAngle !== undefined) {
+    document.getElementById('servoDeg').value = st.servoAngle;
+    document.getElementById('degLbl').textContent = st.servoAngle + '°';
+  }
+  const badge = document.getElementById('connBadge');
+  const tag = st.authRequired ? '加密已连' : '已连 (v1直连)';
+  badge.className = 'pill on';
+  badge.textContent = transport === 'ble'
+    ? `🔵 BLE ${tag} (${st.bleName || 'SmartLockbox'})`
+    : `📶 Wi-Fi ${tag} (${st.ip || document.getElementById('wifiHost').value})`;
+}
+
+async function connectBle() {
+  if (!navigator.bluetooth) {
+    return alert('当前浏览器不支持 Web Bluetooth，请使用桌面版 Chrome / Edge 或 Android Chrome。');
+  }
+  try {
+    bleDevice = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [BLE_SVC] }],
+      optionalServices: [BLE_SVC]
+    });
+    bleDevice.addEventListener('gattserverdisconnected', () => {
+      if (transport === 'ble') {
+        transport = 'none';
+        latestNonce = '';
+        const b = document.getElementById('connBadge');
+        b.className = 'pill'; b.textContent = 'BLE 已断开';
+      }
+    });
+    const server = await bleDevice.gatt.connect();
+    const svc = await server.getPrimaryService(BLE_SVC);
+    bleRxChar = await svc.getCharacteristic(BLE_RX);
+    bleTxChar = await svc.getCharacteristic(BLE_TX);
+    await bleTxChar.startNotifications();
+    bleTxChar.addEventListener('characteristicvaluechanged', (ev) => {
+      const txt = new TextDecoder().decode(ev.target.value);
+      try {
+        const obj = JSON.parse(txt);
+        updateStateUI(obj);
+        if (blePendingResolvers.length > 0) {
+          const fn = blePendingResolvers.shift();
+          fn(obj);
+        }
+      } catch (_) {}
+    });
+    clearInterval(wifiPollTimer);
+    transport = 'ble';
+    addSysMsg(`已通过 BLE 连接 ${bleDevice.name || 'SmartLockbox'}`);
+    await refreshStatus(false);
+  } catch (e) {
+    addSysMsg('BLE 连接失败: ' + e.message);
+  }
+}
+
+async function connectWifi() {
+  const host = document.getElementById('wifiHost').value.trim();
+  if (!host) return;
+  saveAiCfg();
+  transport = 'wifi';
+  clearInterval(wifiPollTimer);
+  await refreshStatus(false);
+  wifiPollTimer = setInterval(() => refreshStatus(false), 2000);
+}
+
+function wifiUrl(path) {
+  let host = document.getElementById('wifiHost').value.trim();
+  if (!/^https?:\/\//i.test(host)) host = 'http://' + host;
+  return host.replace(/\/+$/, '') + path;
+}
+
+function writeBleWaitReply(obj, timeoutMs = 2500) {
+  return new Promise(async (resolve, reject) => {
+    const timer = setTimeout(() => {
+      const idx = blePendingResolvers.indexOf(onReply);
+      if (idx >= 0) blePendingResolvers.splice(idx, 1);
+      reject(new Error('ble_timeout'));
+    }, timeoutMs);
+    function onReply(res) {
+      clearTimeout(timer);
+      resolve(res);
+    }
+    blePendingResolvers.push(onReply);
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify(obj));
+      await bleRxChar.writeValue(bytes);
+    } catch (e) {
+      clearTimeout(timer);
+      const idx = blePendingResolvers.indexOf(onReply);
+      if (idx >= 0) blePendingResolvers.splice(idx, 1);
+      reject(e);
+    }
+  });
+}
+
+async function refreshStatus(forceHello = false) {
+  const useHello = !!(forceHello && latestState && latestState.authRequired);
+  if (transport === 'ble') {
+    try {
+      const d = await writeBleWaitReply({ cmd: useHello ? 'hello' : 'status' });
+      updateStateUI(d);
+      return d;
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+  if (transport !== 'wifi') return null;
+  try {
+    const r = await fetch(wifiUrl(useHello ? '/api/hello' : '/api/status'));
+    const d = await r.json();
+    updateStateUI(d);
+    return d;
+  } catch (e) {
+    const b = document.getElementById('connBadge');
+    b.className = 'pill'; b.textContent = 'Wi-Fi 请求失败 (如本页为 https 请改用 file:// 打开或连 BLE)';
+    return { ok: false, error: e.message };
+  }
+}
+
+async function sendDev(payload, retried = false) {
+  if (transport === 'none') {
+    addSysMsg('请先点击右上角「连接蓝牙 (BLE)」或「连接 Wi-Fi」');
+    return { ok: false, error: 'not_connected' };
+  }
+  if (payload.cmd === 'status' || payload.cmd === 'hello') {
+    return refreshStatus(payload.cmd === 'hello');
+  }
+  if (!latestState) {
+    await refreshStatus(false);
+  }
+
+  const useEnc = !!(latestState && latestState.authRequired);
+  if (!useEnc) {
+    // v1 sealed firmware direct protocol (no encryption / no nonce)
+    if (payload.cmd === 'wifi_on' || payload.cmd === 'wifi_off' || payload.cmd === 'setkey') {
+      const msg = '当前已封箱的是 v1 固件，不支持该 v2 扩展指令（不影响日常开关锁与定时）';
+      addSysMsg(msg);
+      return { ok: false, error: 'v1_firmware_only' };
+    }
+    if (transport === 'ble') {
+      try {
+        const resp = await writeBleWaitReply(payload, 3000);
+        if (resp && resp.ok === false) addSysMsg('指令失败: ' + (resp.error || 'unknown'));
+        return resp || { ok: true };
+      } catch (e) {
+        if (e.message === 'ble_timeout') return { ok: true };
+        addSysMsg('BLE 发送失败: ' + e.message);
+        return { ok: false, error: e.message };
+      }
+    }
+    let path = '/api/status', method = 'GET', body = null;
+    if (payload.cmd === 'lock') { path = '/api/lock'; method = 'POST'; body = { seconds: payload.seconds || 0 }; }
+    else if (payload.cmd === 'unlock') { path = '/api/unlock'; method = 'POST'; body = {}; }
+    else if (payload.cmd === 'add' || payload.cmd === 'sub') {
+      path = '/api/timer'; method = 'POST';
+      body = { delta: payload.cmd === 'sub' ? -Math.abs(payload.seconds || 60) : (payload.seconds || 60) };
+    } else if (payload.cmd === 'servo') { path = '/api/servo'; method = 'POST'; body = payload; }
+    else if (payload.cmd === 'hall') { path = '/api/hall/calibrate'; method = 'POST'; body = payload; }
+    else if (payload.cmd === 'config') { path = '/api/config'; method = 'POST'; body = payload; }
+    else if (payload.cmd === 'wifi') { path = '/api/wifi'; method = 'POST'; body = payload; }
+    try {
+      const r = await fetch(wifiUrl(path), {
+        method,
+        headers: method === 'POST' ? { 'Content-Type': 'application/json' } : {},
+        body: method === 'POST' ? JSON.stringify(body) : undefined
+      });
+      const resp = await r.json();
+      updateStateUI(resp);
+      if (resp && resp.ok === false) addSysMsg('指令失败: ' + (resp.error || 'unknown'));
+      return resp;
+    } catch (e) {
+      addSysMsg('Wi-Fi 发送失败: ' + e.message);
+      return { ok: false, error: e.message };
+    }
+  }
+
+  // v2 encrypted protocol (ChaCha20 + HMAC-SHA256)
+  if (!latestNonce || Date.now() - latestNonceAt > 24000) {
+    await refreshStatus(true);
+  }
+  if (!latestNonce) {
+    addSysMsg('未能获取设备挑战码，请重试');
+    return { ok: false, error: 'no_nonce' };
+  }
+
+  const env = buildEncryptedEnvelope(getDevKey(), latestNonce, payload);
+  let resp;
+  if (transport === 'ble') {
+    try {
+      resp = await writeBleWaitReply(env, 3000);
+    } catch (e) {
+      addSysMsg('BLE 发送失败: ' + e.message);
+      return { ok: false, error: e.message };
+    }
+  } else {
+    try {
+      const r = await fetch(wifiUrl('/api/cmd'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(env)
+      });
+      resp = await r.json();
+      updateStateUI(resp);
+    } catch (e) {
+      addSysMsg('Wi-Fi 发送失败: ' + e.message);
+      return { ok: false, error: e.message };
+    }
+  }
+
+  if (resp && resp.ok === false && resp.error === 'bad_nonce' && !retried) {
+    await refreshStatus(true);
+    return sendDev(payload, true);
+  }
+  if (resp && resp.ok === false) {
+    addSysMsg('指令被设备拒绝: ' + (resp.error || 'unknown'));
+  }
+  return resp;
+}
+
+function onServoSlide(v) {
+  servoSliderDirty = true;
+  document.getElementById('degLbl').textContent = v + '°';
+}
+async function sendServoAngle(saveAs) {
+  const ang = Math.max(0, Math.min(180, parseInt(document.getElementById('servoDeg').value || '0', 10)));
+  const payload = saveAs ? { cmd: 'servo', angle: ang, saveAs } : { cmd: 'servo', angle: ang };
+  await sendDev(payload);
+}
+async function nudgeServo(delta) {
+  const sl = document.getElementById('servoDeg');
+  const next = Math.max(0, Math.min(180, parseInt(sl.value || '0', 10) + delta));
+  sl.value = next;
+  onServoSlide(next);
+  await sendDev({ cmd: 'servo', angle: next });
+}
+
+async function saveWifi() {
+  const ssid = document.getElementById('cfgSsid').value.trim();
+  const pass = document.getElementById('cfgPass').value;
+  if (!ssid) return alert('请填写 Wi-Fi 名称');
+  const d = await sendDev({ cmd: 'wifi', ssid, pass });
+  if (d && d.ok) addSysMsg(`Wi-Fi 配置已下发，当前地址: ${d.ip || '请查看设备状态'}`);
+}
+
+async function changeDeviceKey() {
+  const nk = document.getElementById('newDevKey').value.trim();
+  if (nk.length < 6 || nk.length > 64) return alert('新密钥长度需在 6 ~ 64 个字符之间');
+  const d = await sendDev({ cmd: 'setkey', key: nk });
+  if (d && d.ok) {
+    document.getElementById('devKey').value = nk;
+    saveDevKeyLocal();
+    document.getElementById('newDevKey').value = '';
+    addSysMsg('设备与本地密钥已同步更新成功！');
+  }
+}
+
+async function uploadOta() {
+  if (transport !== 'wifi') return alert('OTA 仅支持 Wi-Fi 连接模式：请先通过蓝牙点「临时开启 Wi-Fi」，再用顶部「连接 Wi-Fi」连上设备。');
+  const fi = document.getElementById('otaBin');
+  if (!fi.files || !fi.files[0]) return alert('请先选择编译好的 .bin 固件文件');
+  await refreshStatus(true);
+  if (!latestNonce) return alert('无法获取设备挑战码');
+  const { n, t } = buildOtaAuth(getDevKey(), latestNonce);
+  const fd = new FormData();
+  fd.append('firmware', fi.files[0]);
+  const stEl = document.getElementById('otaStatus');
+  stEl.textContent = '正在校验密钥并上传固件（大约需要 15~30 秒，请勿断电）...';
+  try {
+    const r = await fetch(wifiUrl(`/api/ota?n=${n}&t=${t}`), { method: 'POST', body: fd });
+    const d = await r.json();
+    updateStateUI(d);
+    stEl.textContent = d.ok ? '✓ 刷入成功！设备正在重启并自动回到蓝牙省电模式。' : ('OTA 失败: ' + (d.error || 'unknown'));
+  } catch (e) {
+    stEl.textContent = '上传完成或设备已重启：' + e.message;
+  }
+}
+
+function addSysMsg(txt) {
+  const d = document.createElement('div');
+  d.className = 'msg sys'; d.textContent = txt;
+  const log = document.getElementById('chatLog');
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+}
+
+function appendBubble(role, text, imgUrl) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + role;
+  d.textContent = text;
+  if (imgUrl) {
+    const im = document.createElement('img');
+    im.className = 'thumb'; im.src = imgUrl;
+    d.appendChild(im);
+  }
+  const log = document.getElementById('chatLog');
+  log.appendChild(d); log.scrollTop = log.scrollHeight;
+  return d;
+}
+
+function pickImg(ev) {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    pendingImageDataUrl = rd.result;
+    document.getElementById('imgThumb').src = pendingImageDataUrl;
+    document.getElementById('imgName').textContent = f.name;
+    document.getElementById('imgPreview').style.display = 'flex';
+  };
+  rd.readAsDataURL(f);
+}
+function clearImg() {
+  pendingImageDataUrl = '';
+  document.getElementById('imgFile').value = '';
+  document.getElementById('imgPreview').style.display = 'none';
+}
+
+function clearChat() {
+  chatHistory = [];
+  document.getElementById('chatLog').innerHTML = '';
+  addSysMsg('对话历史已清空');
+}
+
+function extractCommands(reply) {
+  const cmds = [];
+  const fenceRe = /```(?:lockbox|json)?\s*([\s\S]*?)```/gi;
+  let m;
+  while ((m = fenceRe.exec(reply)) !== null) {
+    try {
+      const obj = JSON.parse(m[1].trim());
+      if (obj && obj.action) cmds.push(obj);
+    } catch (_) {}
+  }
+  if (cmds.length === 0) {
+    const inlineRe = /\{[^{}]*"action"\s*:\s*"[^"]+"[^{}]*\}/g;
+    while ((m = inlineRe.exec(reply)) !== null) {
+      try {
+        const obj = JSON.parse(m[0]);
+        if (obj && obj.action) cmds.push(obj);
+      } catch (_) {}
+    }
+  }
+  return cmds;
+}
+
+async function dispatchAiCmd(c, bubble) {
+  const chip = document.createElement('div');
+  chip.className = 'cmd-chip';
+  let payload = null, label = '';
+  if (c.action === 'lock') {
+    const s = parseInt(c.seconds || 0, 10);
+    payload = { cmd: 'lock', seconds: s };
+    label = s > 0 ? `执行加密上锁 (${s}s)` : '执行加密常锁';
+  } else if (c.action === 'unlock') {
+    payload = { cmd: 'unlock' };
+    label = '执行加密解锁';
+  } else if (c.action === 'add_time') {
+    const s = parseInt(c.seconds || 60, 10);
+    payload = { cmd: 'add', seconds: s };
+    label = `加时 +${s}s`;
+  } else if (c.action === 'sub_time') {
+    const s = parseInt(c.seconds || 60, 10);
+    payload = { cmd: 'sub', seconds: s };
+    label = `减时 -${s}s`;
+  } else if (c.action === 'status') {
+    payload = { cmd: 'status' };
+    label = '查询状态';
+  }
+  if (!payload) return;
+  const res = await sendDev(payload);
+  if (res && res.ok === false) {
+    chip.className = 'cmd-chip err';
+    chip.textContent = `${label} · 失败 (${res.error || '未连接'})`;
+  } else {
+    chip.textContent = `✓ ${label}`;
+  }
+  bubble.appendChild(chip);
+}
+
+async function sendChat() {
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if (!text && !pendingImageDataUrl) return;
+  saveAiCfg();
+
+  const base = document.getElementById('aiBase').value.trim().replace(/\/+$/, '');
+  const key = document.getElementById('aiKey').value.trim();
+  const model = document.getElementById('aiModel').value.trim();
+  if (!base || !model) return alert('请先填写 AI 接口 Base URL 和模型名称');
+
+  const img = pendingImageDataUrl;
+  appendBubble('user', text || '[图片]', img);
+  input.value = ''; clearImg();
+
+  let userContent;
+  if (img) {
+    userContent = [
+      { type: 'text', text: text || '请看这张图片。' },
+      { type: 'image_url', image_url: { url: img } }
+    ];
+  } else {
+    userContent = text;
+  }
+  chatHistory.push({ role: 'user', content: userContent });
+
+  let sys = document.getElementById('aiSys').value.trim() + '\n' + DEVICE_PROTOCOL_PROMPT;
+  if (document.getElementById('injectState').checked && latestState) {
+    sys += `\n[当前锁盒实时状态] locked=${latestState.locked}, remainingSec=${latestState.remainingSec}, lidClosed=${latestState.lidClosed}, hallMv=${latestState.hallMv}`;
+  }
+
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true; btn.textContent = '思考中...';
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (key) headers['Authorization'] = 'Bearer ' + key;
+    const resp = await fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        messages: [{ role: 'system', content: sys }, ...chatHistory.slice(-16)]
+      })
+    });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error?.message || JSON.stringify(data));
+    const reply = data.choices?.[0]?.message?.content || '';
+    chatHistory.push({ role: 'assistant', content: reply });
+    const bubble = appendBubble('ai', reply, '');
+    const cmds = extractCommands(reply);
+    for (const c of cmds) await dispatchAiCmd(c, bubble);
+  } catch (e) {
+    appendBubble('sys', 'AI 请求失败: ' + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '发送消息';
+  }
+}
+
+document.getElementById('userInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); sendChat(); }
+});
+document.getElementById('userInput').addEventListener('paste', (e) => {
+  const items = e.clipboardData?.items || [];
+  for (const it of items) {
+    if (it.type.startsWith('image/')) {
+      const f = it.getAsFile();
+      if (f) pickImg({ target: { files: [f] } });
+    }
+  }
+});
+
+loadAiCfg();
+addSysMsg('提示：本页面已支持自动识别——可直接直连你封箱的 v1 固件，也兼容未来 v2 加密固件！');
+</script>
+</body>
+</html>

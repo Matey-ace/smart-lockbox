@@ -1,0 +1,17 @@
+# Arduino / ESP-IDF build outputs
+firmware/smart_lockbox/build/
+*.bin
+*.elf
+*.map
+*.partitions.bin
+*.bootloader.bin
+
+# Packaged archives
+dist/
+*.zip
+
+# OS / Editor / Temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

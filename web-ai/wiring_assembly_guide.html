@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>智能定时锁盒 · 1:1 接线与装机分步教程</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    svg text { user-select: none; }
+    .wire-group { transition: opacity 0.18s ease; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-3 md:p-5">
+  <div class="max-w-[1260px] mx-auto space-y-3">
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-base md:text-lg font-bold text-[var(--primary)]">智能定时锁盒 · 1:1 装机与全走线分步图解</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          把 ABS 盒体「Type-C 充电方孔朝向自己、5 节合页远离自己」摆好对照；已包含全 8 根杜邦线走法、舵机预留线停放区与新舵机到货后走线。
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <button id="btn-prev" type="button" onclick="prevStep()" class="px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] font-medium cursor-pointer">上一步</button>
+        <button id="btn-next" type="button" onclick="nextStep()" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">下一步</button>
+      </div>
+    </header>
+
+    <!-- Main Grid -->
+    <div class="grid lg:grid-cols-[1fr_380px] gap-3 items-start">
+      <!-- Left Column: Stepper + 1:1 Map + Legend -->
+      <div class="space-y-3">
+        <!-- Stepper Bar -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5">
+          <div id="step-pills" class="flex flex-wrap gap-1.5 text-xs"></div>
+        </div>
+
+        <!-- 1:1 Top-Down Map Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <svg id="map-svg" viewBox="0 0 740 500" class="w-full h-auto block"></svg>
+
+          <!-- Legend Chips -->
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> 5V 供电
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="w-2.5 h-2.5 rounded-full bg-green-500"></span> 3.3V (霍尔专用)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> GND 共地
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> 霍尔信号 (GPIO3)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span> 舵机信号 (GPIO4)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="inline-block w-2 h-2 rounded-full bg-[var(--foreground)]"></span> 圆点 = 母头插孔
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">
+              <span class="inline-block w-2 h-2 bg-[var(--foreground)]"></span> 方块 = 公头金属针
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Instructions + Wire Table + Height Chart + Warnings -->
+      <div class="space-y-3">
+        <!-- Current Step Card -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span id="step-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-[var(--primary)]/20 text-[var(--primary)]"></span>
+            <span class="text-xs text-[var(--muted-foreground)]">点左侧步骤或下表可高亮</span>
+          </div>
+          <h2 id="step-title" class="text-sm font-bold text-[var(--foreground)]"></h2>
+          <p id="step-desc" class="text-xs leading-relaxed text-[var(--foreground)]"></p>
+        </section>
+
+        <!-- Clickable Wire Table -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-[var(--foreground)]">全部线束清单（点一行高亮对应走线）</h3>
+            <button id="btn-clear-wire" type="button" onclick="selectWire(null)" class="text-xs text-[var(--primary)] hover:underline hidden cursor-pointer">取消高亮</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)] text-left">
+                  <th class="py-1 pr-1.5">线</th>
+                  <th class="py-1 pr-1.5">从 → 到</th>
+                  <th class="py-1 pr-1.5">线型</th>
+                  <th class="py-1 text-right">步骤</th>
+                </tr>
+              </thead>
+              <tbody id="wire-tbody" class="divide-y divide-[var(--border)]/60"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Height Layer Chart (Z 0..45mm) -->
+        <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+          <h3 class="text-xs font-bold text-[var(--foreground)]">上下叠层高度分布 (Z = 0 ~ 45 mm)</h3>
+          <p class="text-xs text-[var(--muted-foreground)]">停放区悬在电源板上方 21~25mm，霍尔架在 3cm 高柱顶，全都不抢层。</p>
+          <svg id="z-svg" viewBox="0 0 340 205" class="w-full h-auto block"></svg>
+        </section>
+
+        <!-- Warnings Card -->
+        <section class="bg-[var(--card)] border border-[var(--error)]/60 rounded-xl p-3.5 space-y-1.5 text-xs">
+          <div class="font-bold text-[var(--error)]">⚠️ 装机必看 4 条安全提醒</div>
+          <ul class="space-y-1 text-[var(--foreground)] list-disc pl-4 leading-relaxed">
+            <li><b>霍尔只接 3.3V</b>：接 5V 会损坏 ESP32-C3 引脚（最高耐压 3.3V）。</li>
+            <li><b>电池开机时别插 ESP32 的 USB</b>：平时充电插电源板前墙 Type-C 口。</li>
+            <li><b>接线/改线前先断电</b>：长按电源板红键 15 秒关机，或拔掉白色电池座。</li>
+            <li><b>今晚内盖先别粘死</b>：新舵机（ES08MA II）到货后还要拆内盖装舵机与拧螺丝。</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const sx = (x) => 30 + x * 6.2;
+    const sy = (y) => 30 + (68 - y) * 6.2;
+    const sw = (w) => w * 6.2;
+    const sh = (h) => h * 6.2;
+
+    const STEPS = [
+      {
+        id: 0, pill: '0.认方向和卡槽', title: '第 0 步：先认清盒体方向和 4 个极简卡位',
+        desc: '先把 ABS 盒子按图摆正：<b>Type-C 充电方孔朝向自己，背面 5 节圆筒合页远离自己</b>。为了给杜邦线弯曲留出最大空间，盒底做的都是矮挡块、矮导轨和高立柱，不是整圈高墙：<br>① 右前：0.55mm 浅凹槽 + 4 个 2.6mm 矮挡块（叠放电池和电源板）<br>② 左后：两条平行 4.8mm 矮长条导轨（ESP32 倒扣卡槽）<br>③ 右后：两根约 3cm 高细立柱（架高霍尔贴近大盖磁铁）<br>④ 左前：空舵机位 + 两颗 Ø5mm 螺丝柱（等新舵机到货再用）'
+      },
+      {
+        id: 1, pill: '1.大盖粘磁铁', title: '第 1 步：把 Φ6×3 mm 磁铁粘进尼龙大盖圆窝',
+        desc: '把尼龙大盖翻过来，找到合上时<b>正对右后角霍尔位置</b>的那个圆形小凹窝（X=100.2, Y=55.75），滴一小滴强力胶或热熔胶，把一颗 <b>Φ6×3 mm N38 磁铁</b>压平粘进去晾干（磁铁正反两面都可以，软件会自动识别）。'
+      },
+      {
+        id: 2, pill: '2.ESP32先插线倒扣', title: '第 2 步：ESP32 先插 4 根线，再倒扣卡进左后导轨',
+        desc: '<b>在桌面上先插好 4 根线再放进盒子里最省力！</b>倒扣后朝天看到的是背面丝印（以板子印的字为准）：右侧靠后这排按 <b>5V、G、3V3(空)、4、3</b> 插上：<b>5V/G/3 插母对母</b>，<b>4 插一根公对母</b>（留给以后接舵机）。插好后把 ESP32 <b>芯片和 Type-C 口朝下</b>、两排针脚朝天，稳稳卡在左后两条矮导轨上。'
+      },
+      {
+        id: 3, pill: '3.电池电源+ESP供电', title: '第 3 步：电池与电源板叠放右前角，接通 ESP32 供电',
+        desc: '把电源板粘在银色电池顶面（双面胶或一丁点热熔胶）：<b>Type-C 充电口对准前墙方孔、红黑排针靠右侧外墙、白色电池座在右后、红开关在左前</b>。核对电池红(+)/黑(-)后插紧白座。然后把 ESP32 插好的两根线（W1 <b>5V 红</b>、W2 <b>GND 灰</b>）沿着右墙和电源板后方走线通道拉过来，插进电源板<b>靠前那组 5V / GND</b>。'
+      },
+      {
+        id: 4, pill: '4.装霍尔接3根线', title: '第 4 步：把 KY-035 架上右后高立柱，接好 3 根线',
+        desc: '把 KY-035 霍尔模块<b>白字面朝上</b>放到右后角两根 3cm 高立柱顶上：<b>49E 小黑头朝右侧外墙</b>，3 根针朝左。按板上丝印接线：<b>+（中间）→ W3 绿线接电源板靠后 3.3V</b>；<b>−（负极）→ W4 灰线接旁边 GND</b>；<b>S（信号）→ W5 蓝线接 ESP32 的 3 号脚</b>。<span class="text-[var(--error)] font-bold">⚠️ 霍尔绝对只接 3.3V，严禁插 5V！</span>'
+      },
+      {
+        id: 5, pill: '5.舵机预留线停放', title: '第 5 步：把 3 根舵机预留公头停放在电源板上方',
+        desc: '电源板靠前那组 <b>5V / GND 再插 2 根公对母（R1 红、R2 灰）</b>，连同第 2 步从 ESP32 <b>4 号脚引出的公对母（R3 橙）</b>，3 根线的公头端并排平躺放在<b>电源板上方「舵机对插停放区」</b>，金属针朝后（朝合页方向），<b>每根针尖单独缠一小圈透明胶带/电工胶带防短路</b>。<br><b>⚠️ 别把预留线塞进左前舵机位！</b>那里是舵盘旋转区和锁舌通道，塞线会卡住舵盘。'
+      },
+      {
+        id: 6, pill: '6.理线盖内盖试机', title: '第 6 步：理平线束，暂不粘死内盖做整机联调',
+        desc: '把走线轻轻顺平压低，确保不遮挡前墙 Type-C 口和锁舌方孔。先轻扣上尼龙内盖（今晚<b>千万别涂胶粘死</b>），短按电源板红键开机检查：① ESP32 蓝灯每 3 秒闪一下；② 手机/电脑蓝牙连 <code>SmartLockbox-8C7B</code>；③ 磁铁靠近右后角霍尔数值明显跳变；④ 前墙 Type-C 插线可充电。'
+      },
+      {
+        id: 7, pill: '7.到货后新舵机走线', title: '第 7 步：过两天 ES08MA II 到货后，舵机线这样走',
+        desc: '揭开内盖，新舵机（先不装舵盘）竖着放进左前舵机位：<b>棕色三色线从舵机前端底部钻过前螺丝柱下的线槽 → 向上折贴着舵机右侧顶面往后走（避开舵盘旋转区）→ 从防捅隔墙后方的「扎带槽②」翻过隔墙 → 拔掉胶带直接对插停放区的 3 个预留公头（棕对GND、红对5V、橙对ESP 4）→ 用小扎带绑在「扎带槽①」固定硬塑料接头</b>。通电归 0° 后再套上剪到 14.5mm 的单臂舵盘拧紧螺丝！'
+      }
+    ];
+
+    const WIRES = [
+      { id: 'W1', name: 'ESP32 5V 供电', from: '电源板 5V (靠前红)', to: 'ESP32 5V', type: '母对母', color: '#ef4444', step: 3, dashed: false,
+        pts: [[100.6,10],[97.0,10],[97.0,46.8],[71.6,46.8],[71.6,61.2],[67.9,61.2]], endF: true, endM: false },
+      { id: 'W2', name: 'ESP32 共地 GND', from: '电源板 GND (靠前黑)', to: 'ESP32 G', type: '母对母', color: '#94a3b8', step: 3, dashed: false,
+        pts: [[102.4,10],[97.8,11.2],[97.8,47.6],[72.4,47.6],[72.4,58.7],[67.9,58.7]], endF: true, endM: false },
+      { id: 'W3', name: '霍尔 3.3V 供电', from: '电源板 3.3V (靠后红)', to: 'KY-035 +', type: '母对母', color: '#22c55e', step: 4, dashed: false,
+        pts: [[62.5,55.75],[59.6,55.75],[59.6,48.0],[95.6,48.0],[95.6,40],[100.6,40]], endF: true, endM: false },
+      { id: 'W4', name: '霍尔负极 GND', from: '电源板 GND (靠后黑)', to: 'KY-035 −', type: '母对母', color: '#94a3b8', step: 4, dashed: false,
+        pts: [[62.5,58.3],[59.0,58.3],[59.0,48.5],[95.0,48.5],[95.0,38.8],[102.4,38.8],[102.4,40]], endF: true, endM: false },
+      { id: 'W5', name: '霍尔模拟信号', from: 'KY-035 S', to: 'ESP32 3 (GPIO3)', type: '母对母', color: '#3b82f6', step: 4, dashed: false,
+        pts: [[62.5,53.2],[61.0,53.2],[61.0,51.1],[67.9,51.1]], endF: true, endM: false },
+      { id: 'R1', name: '舵机预留 5V', from: '电源板 5V (靠前红)', to: '停放区公头 (对红)', type: '公对母', color: '#ef4444', step: 5, dashed: true,
+        pts: [[100.6,14],[86.0,14],[86.0,15.5]], plugTo: [86.0, 27.5], endF: false, endM: true },
+      { id: 'R2', name: '舵机预留 GND', from: '电源板 GND (靠前黑)', to: '停放区公头 (对棕)', type: '公对母', color: '#94a3b8', step: 5, dashed: true,
+        pts: [[102.4,14],[102.4,12.6],[84.0,12.6],[84.0,15.5]], plugTo: [84.0, 27.5], endF: false, endM: true },
+      { id: 'R3', name: '舵机预留信号', from: 'ESP32 4 (GPIO4)', to: '停放区公头 (对橙)', type: '公对母', color: '#f97316', step: 5, dashed: true, stubStep: 2,
+        pts: [[67.9,53.6],[70.8,53.6],[70.8,46.1],[89.5,46.1],[89.5,13.2],[82.0,13.2],[82.0,15.5]], plugTo: [82.0, 27.5], endF: false, endM: true },
+      { id: 'S', name: '新舵机三色线', from: '舵机底部出线', to: '扎带槽②翻墙对插', type: '自带3P', color: '#d97706', step: 7, dashed: true, futureOnly: true,
+        pts: [[64.5,11.9],[64.5,5.0],[68.8,5.0],[68.8,41.6],[76.0,41.6],[84.0,41.6],[84.0,28.0]], endF: false, endM: false }
+    ];
+
+    let curStep = 0;       // 0..7 or 'all'
+    let selectedWire = null;
+
+    function el(tag, attrs = {}, text = '') {
+      const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      if (text) n.textContent = text;
+      return n;
+    }
+
+    function wRect(x0, y0, x1, y1, attrs = {}) {
+      return el('rect', { x: sx(x0), y: sy(y1), width: sw(x1 - x0), height: sh(y1 - y0), ...attrs });
+    }
+
+    function wCircle(cx, cy, d, attrs = {}) {
+      return el('circle', { cx: sx(cx), cy: sy(cy), r: sw(d / 2), ...attrs });
+    }
+
+    function ptsStr(pts) {
+      return pts.map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join(' ');
+    }
+
+    function setStep(s) {
+      curStep = s;
+      selectedWire = null;
+      renderAll();
+    }
+
+    function prevStep() {
+      if (curStep === 'all') setStep(7);
+      else if (curStep > 0) setStep(curStep - 1);
+    }
+
+    function nextStep() {
+      if (curStep === 'all') setStep(0);
+      else if (curStep < 7) setStep(curStep + 1);
+      else setStep('all');
+    }
+
+    function selectWire(id) {
+      selectedWire = (selectedWire === id) ? null : id;
+      renderAll();
+    }
+
+    function renderAll() {
+      renderStepper();
+      renderStepCard();
+      renderWireTable();
+      renderMap();
+      renderHeightChart();
+    }
+
+    function renderStepper() {
+      const wrap = document.getElementById('step-pills');
+      wrap.innerHTML = '';
+      for (const s of STEPS) {
+        const active = curStep === s.id;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = s.pill;
+        b.onclick = () => setStep(s.id);
+        b.className = 'px-2.5 py-1 rounded-md border font-medium cursor-pointer transition ' + (
+          active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                 : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:border-[var(--primary)]'
+        );
+        wrap.appendChild(b);
+      }
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.textContent = '全部显示';
+      allBtn.onclick = () => setStep('all');
+      allBtn.className = 'px-2.5 py-1 rounded-md border font-semibold cursor-pointer transition ' + (
+        curStep === 'all' ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+                          : 'bg-[var(--background)] text-[var(--primary)] border-[var(--primary)]/50 hover:border-[var(--primary)]'
+      );
+      wrap.appendChild(allBtn);
+
+      document.getElementById('btn-prev').disabled = (curStep === 0);
+      document.getElementById('btn-prev').style.opacity = (curStep === 0) ? '0.45' : '1';
+      document.getElementById('btn-next').textContent = (curStep === 7) ? '全部总览' : (curStep === 'all' ? '从第0步开始' : '下一步');
+    }
+
+    function renderStepCard() {
+      const badge = document.getElementById('step-badge');
+      const title = document.getElementById('step-title');
+      const desc = document.getElementById('step-desc');
+      if (curStep === 'all') {
+        badge.textContent = '总览模式';
+        title.textContent = '全部 8 根杜邦线 + 停放区 + 到货后舵机走线全览';
+        desc.innerHTML = '当前一次画出所有器件与走线（实线 = 今晚就要插的 8 根线；橙色粗虚线 = 过两天 ES08MA II 新舵机到货后走的线）。点击上方任意分步按钮可逐根拆解查看，或点击下方线表某一行单独高亮。';
+      } else {
+        const s = STEPS[curStep];
+        badge.textContent = `第 ${s.id} / 7 步`;
+        title.textContent = s.title;
+        desc.innerHTML = s.desc;
+      }
+    }
+
+    function renderWireTable() {
+      const tb = document.getElementById('wire-tbody');
+      tb.innerHTML = '';
+      document.getElementById('btn-clear-wire').classList.toggle('hidden', !selectedWire);
+      for (const w of WIRES) {
+        const tr = document.createElement('tr');
+        const isSel = selectedWire === w.id;
+        const isStepMatch = curStep === 'all' || curStep === w.step;
+        tr.className = 'cursor-pointer transition ' + (
+          isSel ? 'bg-[var(--primary)]/20 font-semibold'
+                : (isStepMatch ? 'bg-[var(--primary)]/5 hover:bg-[var(--background)]' : 'hover:bg-[var(--background)] opacity-80')
+        );
+        tr.onclick = () => selectWire(w.id);
+        tr.innerHTML = `
+          <td class="py-1.5 pr-1.5 whitespace-nowrap">
+            <span class="inline-flex items-center gap-1 font-mono font-bold">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${w.color}"></span>${w.id}
+            </span>
+          </td>
+          <td class="py-1.5 pr-1.5">
+            <div>${w.from}</div>
+            <div class="text-[var(--muted-foreground)]">→ ${w.to}</div>
+          </td>
+          <td class="py-1.5 pr-1.5 whitespace-nowrap">${w.type}</td>
+          <td class="py-1.5 text-right whitespace-nowrap">${w.futureOnly ? '<span class="text-[var(--warning)] font-semibold">到货后</span>' : `第 ${w.step} 步`}</td>
+        `;
+        tb.appendChild(tr);
+      }
+    }
+
+    function renderMap() {
+      const svg = document.getElementById('map-svg');
+      svg.innerHTML = '';
+
+      const stepNum = (curStep === 'all') ? 99 : curStep;
+      const showAll = curStep === 'all';
+
+      // Definitions for tape hatch & markers
+      const defs = el('defs');
+      const pat = el('pattern', { id: 'tape-hatch', width: 6, height: 6, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' });
+      pat.appendChild(el('rect', { width: 6, height: 6, fill: '#f59e0b', opacity: 0.35 }));
+      pat.appendChild(el('line', { x1: 0, y1: 0, x2: 0, y2: 6, stroke: '#fbbf24', 'stroke-width': 2.2 }));
+      defs.appendChild(pat);
+      svg.appendChild(defs);
+
+      // Orientation Banners
+      svg.appendChild(el('text', { x: sx(56), y: 17, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--muted-foreground)' }, '▲ 背面（5 节圆筒合页，远离自己）'));
+      svg.appendChild(el('text', { x: sx(56), y: 488, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 700, fill: 'var(--primary)' }, '▼ 正前方（Type-C 充电方孔，朝向自己）'));
+
+      // Outer Bow on left (X 0..8.2, Y 23.7..44.3)
+      svg.appendChild(el('path', {
+        d: `M ${sx(0)} ${sy(44.3)} L ${sx(8.2)} ${sy(44.3)} L ${sx(8.2)} ${sy(23.7)} L ${sx(0)} ${sy(23.7)} Z`,
+        fill: 'var(--card)', stroke: 'var(--border)', 'stroke-width': 1.6
+      }));
+      svg.appendChild(wCircle(4.55, 34, 5.5, { fill: 'var(--background)', stroke: 'var(--border)', 'stroke-width': 1.4 }));
+
+      // ABS Outer Shell (X 8.2..108, Y 0..67.7)
+      svg.appendChild(wRect(8.2, 0, 108, 67.7, { rx: 17, fill: 'var(--background)', stroke: 'var(--border)', 'stroke-width': 2.5 }));
+      // Inner Cavity (X 11.8..104.4, Y 3.6..64.1)
+      svg.appendChild(wRect(11.8, 3.6, 104.4, 64.1, { rx: 5, fill: 'var(--card)', stroke: 'var(--border)', 'stroke-width': 1.2 }));
+
+      // Hinge Knuckles at rear (Y 64.4..67.7)
+      for (const [x0, x1] of [[23.5,37.5],[51.6,64.6],[78.7,92.7]]) {
+        svg.appendChild(wRect(x0, 64.4, x1, 68.2, { rx: 3, fill: 'var(--card)', stroke: 'var(--border)', 'stroke-width': 1.4 }));
+      }
+      for (const [x0, x1] of [[38.05,51.05],[65.15,78.15]]) {
+        svg.appendChild(wRect(x0, 64.4, x1, 68.2, { rx: 3, fill: 'var(--background)', stroke: 'var(--muted-foreground)', 'stroke-width': 1, 'stroke-dasharray': '3,2' }));
+      }
+
+      // Solid Partition (X 46.2..49.3, Y 3.6..64.1)
+      svg.appendChild(wRect(46.2, 3.6, 49.3, 64.1, { fill: 'var(--background)', stroke: 'var(--border)', 'stroke-width': 1.4 }));
+      svg.appendChild(el('text', {
+        x: sx(47.75), y: sy(34), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 600,
+        fill: 'var(--muted-foreground)', transform: `rotate(-90 ${sx(47.75)} ${sy(34)})`
+      }, '3.1mm 中间实心隔墙'));
+
+      // Key Bay label (Left)
+      svg.appendChild(el('text', { x: sx(29), y: sy(36), 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: 'var(--muted-foreground)' }, '钥匙仓'));
+      svg.appendChild(el('text', { x: sx(29), y: sy(31.5), 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted-foreground)' }, '（左侧，今晚空着）'));
+      svg.appendChild(el('text', { x: sx(29), y: sy(27.5), 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted-foreground)' }, '34 × 60 × 26 mm'));
+
+      // Front Type-C opening (X 82.0..95.4, Y 0..3.6)
+      svg.appendChild(wRect(82.0, 0, 95.4, 3.6, { rx: 2, fill: '#0ea5e9', opacity: 0.35, stroke: '#38bdf8', 'stroke-width': 1.5 }));
+      svg.appendChild(el('text', { x: sx(88.7), y: sy(1.2), 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: '#38bdf8' }, '充电方孔'));
+
+      // ===== Static Floor Features (subdued unless step 0 or relevant step) =====
+      const m0 = (stepNum === 0) ? 1.0 : 0.45;
+
+      // 1. Power bay shallow well (X 73.2..104.15, Y 3.84..47.5) & nibs
+      const pwrWellOp = (stepNum === 0 || stepNum === 3) ? 0.95 : 0.35;
+      svg.appendChild(wRect(73.2, 3.84, 104.15, 47.5, { fill: '#06b6d4', opacity: 0.08 * pwrWellOp, stroke: '#06b6d4', 'stroke-width': 1.3, 'stroke-dasharray': '4,3' }));
+      svg.appendChild(wRect(71.75, 9.3, 73.0, 13.1, { fill: '#22d3ee', opacity: pwrWellOp }));
+      svg.appendChild(wRect(71.75, 36.5, 73.0, 40.3, { fill: '#22d3ee', opacity: pwrWellOp }));
+      svg.appendChild(wRect(86.6, 47.0, 90.8, 48.3, { fill: '#22d3ee', opacity: pwrWellOp }));
+
+      // 2. Anti-poke thin wall (X 71.4..72.9, Y 3.6..43.7) with tie notches
+      svg.appendChild(wRect(71.4, 3.6, 72.9, 32.5, { fill: '#64748b', stroke: 'var(--border)' }));
+      svg.appendChild(wRect(71.4, 34.75, 72.9, 40.5, { fill: '#64748b', stroke: 'var(--border)' }));
+      svg.appendChild(wRect(71.4, 42.75, 72.9, 43.7, { fill: '#64748b', stroke: 'var(--border)' }));
+      // Notches highlight
+      const notchOp = (stepNum === 0 || stepNum === 7 || showAll) ? 1.0 : 0.45;
+      svg.appendChild(wRect(71.1, 32.5, 73.2, 34.75, { fill: '#fbbf24', opacity: notchOp }));
+      svg.appendChild(wRect(71.1, 40.5, 73.2, 42.75, { fill: '#fbbf24', opacity: notchOp }));
+      if (stepNum === 0 || stepNum === 7 || showAll) {
+        svg.appendChild(el('text', { x: sx(70.5), y: sy(33.3), 'text-anchor': 'end', 'font-size': 10.5, 'font-weight': 700, fill: '#fbbf24' }, '扎带槽①'));
+        svg.appendChild(el('text', { x: sx(70.5), y: sy(41.4), 'text-anchor': 'end', 'font-size': 10.5, 'font-weight': 700, fill: '#fbbf24' }, '扎带槽②'));
+      }
+
+      // 3. Servo bay + Screw posts (64.5, 9.55) and (64.5, 37.05) + Receiver + Tongue slot + Horn sweep zone
+      const servoOp = (stepNum === 0 || stepNum === 5 || stepNum === 7 || showAll) ? 1.0 : 0.5;
+      // Receiver & Tongue slot
+      svg.appendChild(wRect(49.8, 7.0, 51.25, 29.0, { fill: '#94a3b8', opacity: 0.7 }));
+      svg.appendChild(wRect(51.6, 9.8, 56.2, 36.0, { fill: '#a855f7', opacity: 0.16, stroke: '#a855f7', 'stroke-width': 1.2, 'stroke-dasharray': '3,2' }));
+      svg.appendChild(el('text', { x: sx(53.9), y: sy(23.0), 'text-anchor': 'middle', 'font-size': 10, fill: '#c084fc', transform: `rotate(-90 ${sx(53.9)} ${sy(23.0)})` }, '上盖锁舌插孔'));
+
+      // Horn sweep quarter-arc r=14.5 at (64.5, 18) from +Y (unlock) to -X (lock)
+      const hx = sx(64.5), hy = sy(18), hr = sw(14.5);
+      const hornSweepPath = `M ${hx} ${hy} L ${hx} ${hy - hr} A ${hr} ${hr} 0 0 0 ${hx - hr} ${hy} Z`;
+      svg.appendChild(el('path', { d: hornSweepPath, fill: '#f97316', opacity: (stepNum === 5 || stepNum === 7 || showAll) ? 0.18 : 0.10, stroke: '#fb923c', 'stroke-width': 1.2, 'stroke-dasharray': '3,2' }));
+      svg.appendChild(el('text', { x: sx(57.2), y: sy(25.2), 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 600, fill: '#fb923c' }, '舵盘转动区'));
+      svg.appendChild(el('text', { x: sx(57.2), y: sy(23.2), 'text-anchor': 'middle', 'font-size': 9.5, fill: '#fb923c' }, '（别放线）'));
+
+      // Servo footprint X 58.4..70.6, Y 11.9..34.7
+      svg.appendChild(wRect(58.4, 11.9, 70.6, 34.7, { rx: 3, fill: '#f59e0b', opacity: 0.10 * servoOp, stroke: '#f59e0b', 'stroke-width': 1.5, 'stroke-dasharray': '5,3' }));
+      // Screw posts Ø5.05 at (64.5, 9.55) and (64.5, 37.05)
+      svg.appendChild(wCircle(64.5, 9.55, 5.05, { fill: 'var(--background)', stroke: '#fbbf24', 'stroke-width': 1.8, opacity: servoOp }));
+      svg.appendChild(wCircle(64.5, 9.55, 1.7, { fill: '#fbbf24', opacity: servoOp }));
+      svg.appendChild(wCircle(64.5, 37.05, 5.05, { fill: 'var(--background)', stroke: '#fbbf24', 'stroke-width': 1.8, opacity: servoOp }));
+      svg.appendChild(wCircle(64.5, 37.05, 1.7, { fill: '#fbbf24', opacity: servoOp }));
+      // Output shaft dot at (64.5, 18)
+      svg.appendChild(wCircle(64.5, 18, 4.8, { fill: '#f97316', opacity: servoOp }));
+      svg.appendChild(el('text', { x: sx(64.5), y: sy(15.2), 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: '#fbbf24' }, stepNum === 7 ? '装新舵机' : '舵机位'));
+      if (stepNum !== 7) {
+        svg.appendChild(el('text', { x: sx(64.5), y: sy(13.2), 'text-anchor': 'middle', 'font-size': 9.5, fill: '#fde68a' }, '（今晚空着）'));
+      }
+      if (stepNum === 0) {
+        svg.appendChild(el('text', { x: sx(64.5), y: sy(6.5), 'text-anchor': 'middle', 'font-size': 10, fill: '#fbbf24' }, '前螺丝柱'));
+        svg.appendChild(el('text', { x: sx(64.5), y: sy(39.0), 'text-anchor': 'middle', 'font-size': 10, fill: '#fbbf24' }, '后螺丝柱'));
+      }
+
+      // 4. ESP32 Twin Rails (X 49.55..52.8 & X 67.9..71.15, Y 40..62.5)
+      const espRailOp = (stepNum === 0 || stepNum === 2) ? 0.95 : 0.45;
+      svg.appendChild(wRect(49.55, 40, 52.8, 62.5, { rx: 2, fill: '#22c55e', opacity: 0.45 * espRailOp }));
+      svg.appendChild(wRect(67.9, 40, 71.15, 62.5, { rx: 2, fill: '#22c55e', opacity: 0.45 * espRailOp }));
+      if (stepNum < 2) {
+        svg.appendChild(el('text', { x: sx(60.3), y: sy(52), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#4ade80' }, '② 双条矮导轨'));
+        svg.appendChild(el('text', { x: sx(60.3), y: sy(49), 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted-foreground)' }, '4.8mm 悬空沟'));
+      }
+
+      // 5. Hall Pillars (X 80.7..83.9 at Y 49.0..50.85 and Y 61.2..63.05)
+      const hallPillarOp = (stepNum === 0 || stepNum === 4) ? 0.95 : 0.45;
+      svg.appendChild(wRect(80.7, 49.0, 83.9, 50.85, { rx: 1.5, fill: '#14b8a6', opacity: hallPillarOp }));
+      svg.appendChild(wRect(80.7, 61.2, 83.9, 63.05, { rx: 1.5, fill: '#14b8a6', opacity: hallPillarOp }));
+      if (stepNum < 4) {
+        svg.appendChild(el('text', { x: sx(90), y: sy(57), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#2dd4bf' }, '③ 约 3cm 高立柱'));
+        svg.appendChild(el('text', { x: sx(90), y: sy(54), 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted-foreground)' }, '架空霍尔'));
+      }
+      if (stepNum === 0) {
+        svg.appendChild(el('text', { x: sx(88.7), y: sy(26), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#22d3ee' }, '① 浅凹槽 + 4矮挡块'));
+        svg.appendChild(el('text', { x: sx(88.7), y: sy(23), 'text-anchor': 'middle', 'font-size': 10, fill: 'var(--muted-foreground)' }, '下铺电池 · 上叠电源板'));
+      }
+
+      // ===== Installed Components (drawn from their step onward) =====
+
+      // Step 2+: ESP32-C3 Inverted (X 51.35..69.35, Y 40..62.5)
+      if (stepNum >= 2) {
+        const g = el('g', { opacity: (stepNum === 2 || showAll) ? 1 : 0.88 });
+        g.appendChild(wRect(51.35, 40, 69.35, 62.5, { rx: 4, fill: '#14532d', stroke: '#4ade80', 'stroke-width': 1.8 }));
+        // Dim left pin column
+        g.appendChild(wRect(52.1, 41.5, 54.0, 61.5, { rx: 1.5, fill: '#18181b', opacity: 0.45 }));
+        // Active right pin column at X 67.9
+        g.appendChild(wRect(66.8, 41.5, 69.0, 61.8, { rx: 1.5, fill: '#18181b', stroke: '#a1a1aa', 'stroke-width': 0.8 }));
+        const espPins = [
+          { y: 61.2, lbl: '5V', c: '#ef4444' },
+          { y: 58.7, lbl: 'G',  c: '#94a3b8' },
+          { y: 56.1, lbl: '3V3', c: '#64748b', dim: true },
+          { y: 53.6, lbl: '4',  c: '#f97316' },
+          { y: 51.1, lbl: '3',  c: '#3b82f6' }
+        ];
+        for (const p of espPins) {
+          g.appendChild(wCircle(67.9, p.y, 1.6, { fill: p.c, stroke: '#fff', 'stroke-width': 0.6, opacity: p.dim ? 0.35 : 1 }));
+          g.appendChild(el('text', {
+            x: sx(66.1), y: sy(p.y) + 3.5, 'text-anchor': 'end', 'font-size': 10, 'font-weight': 700,
+            fill: p.dim ? 'var(--muted-foreground)' : p.c, opacity: p.dim ? 0.5 : 1
+          }, p.lbl));
+        }
+        g.appendChild(el('text', { x: sx(59.2), y: sy(57), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#fff' }, 'ESP32-C3'));
+        g.appendChild(el('text', { x: sx(59.2), y: sy(54), 'text-anchor': 'middle', 'font-size': 9.5, fill: '#bbf7d0' }, '倒扣·针朝天'));
+        g.appendChild(el('text', { x: sx(59.2), y: sy(51.2), 'text-anchor': 'middle', 'font-size': 9, fill: '#bbf7d0' }, 'Type-C 朝后'));
+        g.appendChild(el('text', { x: sx(60.35), y: sy(42.5), 'text-anchor': 'middle', 'font-size': 8.5, fill: '#86efac' }, '倒扣看背面丝印，以丝印为准'));
+        svg.appendChild(g);
+      }
+
+      // Step 3+: Battery + Power Board Stack (X 73.7..103.7, Y 4.3..46.5)
+      if (stepNum >= 3) {
+        const g = el('g', { opacity: (stepNum === 3 || showAll) ? 1 : 0.9 });
+        // Battery layer subtly peeking
+        g.appendChild(wRect(73.7, 4.3, 103.7, 46.5, { rx: 5, fill: '#0f172a', stroke: '#0891b2', 'stroke-width': 1.2 }));
+        // Power board stacked on top
+        g.appendChild(wRect(74.4, 4.6, 103.4, 45.8, { rx: 4, fill: '#164e63', stroke: '#22d3ee', 'stroke-width': 1.8 }));
+        // Type-C front center
+        g.appendChild(wRect(85.0, 3.6, 92.4, 8.0, { rx: 2, fill: '#94a3b8', stroke: '#e2e8f0' }));
+        g.appendChild(el('text', { x: sx(88.7), y: sy(9.8), 'text-anchor': 'middle', 'font-size': 9, 'font-weight': 700, fill: '#e0f2fe' }, 'Type-C 口'));
+        // PH2.0 white socket at back-right (X 96.7..103.7, Y 46.5..50)
+        g.appendChild(wRect(96.7, 45.6, 103.5, 48.2, { rx: 1.5, fill: '#f1f5f9', stroke: '#64748b', 'stroke-width': 1.2 }));
+        g.appendChild(el('text', { x: sx(95.8), y: sy(46.8), 'text-anchor': 'end', 'font-size': 9, 'font-weight': 700, fill: '#e2e8f0' }, '白电池座(+/-)'));
+        // Red button near left-front
+        g.appendChild(wRect(76.0, 8.0, 79.5, 11.5, { rx: 2, fill: '#dc2626', stroke: '#fecaca' }));
+        g.appendChild(el('text', { x: sx(77.8), y: sy(12.8), 'text-anchor': 'middle', 'font-size': 9, fill: '#fecaca' }, '红开关'));
+
+        // Right-wall header block
+        g.appendChild(wRect(99.5, 7.5, 103.3, 42.5, { rx: 1.5, fill: '#090d16', stroke: '#475569' }));
+        // Zone labels along header
+        g.appendChild(el('text', { x: sx(98.5), y: sy(12.0), 'text-anchor': 'end', 'font-size': 9, 'font-weight': 700, fill: '#fca5a5' }, '5V区(靠前)'));
+        g.appendChild(el('text', { x: sx(98.5), y: sy(40.0), 'text-anchor': 'end', 'font-size': 9, 'font-weight': 700, fill: '#86efac' }, '3.3V区(靠后)'));
+        // Pins A (Y10), B (Y14), C (Y40)
+        for (const [py, redC] of [[10, '#ef4444'], [14, '#ef4444'], [40, '#22c55e']]) {
+          g.appendChild(wCircle(100.6, py, 1.5, { fill: redC, stroke: '#fff', 'stroke-width': 0.5 }));
+          g.appendChild(wCircle(102.4, py, 1.5, { fill: '#64748b', stroke: '#fff', 'stroke-width': 0.5 }));
+        }
+        g.appendChild(el('text', { x: sx(86.5), y: sy(19.5), 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: '#fff' }, '电池 + 电源板'));
+        g.appendChild(el('text', { x: sx(86.5), y: sy(16.8), 'text-anchor': 'middle', 'font-size': 9, fill: '#a5f3fc' }, '排针位置示意，以板上丝印为准'));
+        svg.appendChild(g);
+      }
+
+      // Step 4+: KY-035 Hall Module (X 79.2..98.1, Y 48.4..63.1; 49E X 98.1..102.3)
+      if (stepNum >= 4) {
+        const g = el('g', { opacity: (stepNum === 4 || showAll) ? 1 : 0.9 });
+        g.appendChild(wRect(79.2, 48.4, 98.1, 63.1, { rx: 3, fill: '#064e3b', stroke: '#34d399', 'stroke-width': 1.8 }));
+        // 49E chip extending right
+        g.appendChild(wRect(98.1, 53.65, 102.3, 57.85, { rx: 1.5, fill: '#18181b', stroke: '#34d399', 'stroke-width': 1.2 }));
+        g.appendChild(el('text', { x: sx(100.2), y: sy(55.4), 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 700, fill: '#fff' }, '49E'));
+        // 3 pins sticking left X 76.5..79.2 -> female plug housings left to X 62.5
+        const hPins = [
+          { y: 58.3,  lbl: '−', c: '#94a3b8' },
+          { y: 55.75, lbl: '+', c: '#22c55e' },
+          { y: 53.2,  lbl: 'S', c: '#3b82f6' }
+        ];
+        for (const p of hPins) {
+          g.appendChild(el('line', { x1: sx(76.5), y1: sy(p.y), x2: sx(79.2), y2: sy(p.y), stroke: '#cbd5e1', 'stroke-width': 2.2 }));
+          // Plug housing X 62.5..76.5
+          g.appendChild(wRect(62.5, p.y - 0.9, 76.5, p.y + 0.9, { rx: 1, fill: '#18181b', stroke: p.c, 'stroke-width': 1 }));
+          g.appendChild(el('text', { x: sx(80.6), y: sy(p.y) + 3.5, 'font-size': 9.5, 'font-weight': 700, fill: p.c }, p.lbl));
+        }
+        g.appendChild(el('text', { x: sx(90.0), y: sy(57.2), 'text-anchor': 'middle', 'font-size': 10.5, 'font-weight': 700, fill: '#fff' }, 'KY-035'));
+        g.appendChild(el('text', { x: sx(90.0), y: sy(54.2), 'text-anchor': 'middle', 'font-size': 9, fill: '#a7f3d0' }, '白字朝上'));
+        g.appendChild(el('text', { x: sx(90.0), y: sy(50.3), 'text-anchor': 'middle', 'font-size': 8.5, fill: '#6ee7b7' }, '按板上丝印 −/+/S'));
+        svg.appendChild(g);
+      }
+
+      // Step 5+: Reserved Splice Parking Zone (X 80..88, Y 14..42)
+      if (stepNum >= 5) {
+        const parkOp = (stepNum === 5 || stepNum === 7 || showAll) ? 1 : 0.72;
+        const g = el('g', { opacity: parkOp });
+        g.appendChild(wRect(80, 14, 88, 42, { rx: 4, fill: '#f59e0b', opacity: 0.14, stroke: '#fbbf24', 'stroke-width': 1.8, 'stroke-dasharray': '5,3' }));
+        g.appendChild(el('text', { x: sx(84), y: sy(39.2), 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, fill: '#fbbf24' }, '舵机对插停放区'));
+        g.appendChild(el('text', { x: sx(84), y: sy(36.8), 'text-anchor': 'middle', 'font-size': 9, fill: '#fde68a' }, '(悬在电源板上方)'));
+        // Male housings for R1(86), R2(84), R3(82) from Y 15.5..27.5 + tape cap at Y 28
+        for (const [mx, mc] of [[86.0, '#ef4444'], [84.0, '#94a3b8'], [82.0, '#f97316']]) {
+          g.appendChild(wRect(mx - 0.8, 15.5, mx + 0.8, 27.2, { rx: 1, fill: '#18181b', stroke: mc, 'stroke-width': 1 }));
+          g.appendChild(el('line', { x1: sx(mx), y1: sy(27.2), x2: sx(mx), y2: sy(29.2), stroke: '#e2e8f0', 'stroke-width': 2 }));
+        }
+        // Hatched tape cap around pin tips Y 27.5..30.5 (shown before step 7 connects them)
+        if (stepNum < 7 || showAll) {
+          g.appendChild(wRect(80.8, 27.2, 87.2, 30.8, { rx: 2, fill: 'url(#tape-hatch)', stroke: '#fbbf24', 'stroke-width': 1.2 }));
+          g.appendChild(el('text', { x: sx(84), y: sy(32.0), 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 700, fill: '#fde68a' }, '针头缠胶带防短路'));
+        }
+        svg.appendChild(g);
+      }
+
+      // ===== Wires Layer =====
+      const wg = el('g');
+      for (const w of WIRES) {
+        let vis = false;
+        let op = 1.0;
+        let pts = w.pts;
+
+        if (showAll) {
+          vis = true;
+          op = 0.95;
+        } else if (w.futureOnly) {
+          vis = (stepNum === 7);
+          op = 1.0;
+        } else {
+          if (stepNum === w.step) { vis = true; op = 1.0; }
+          else if (stepNum > w.step) { vis = true; op = 0.45; }
+          else if (stepNum === 2) {
+            // Step 2: show short stubs of W1/W2/W5 & R3 plugged onto ESP32 right column!
+            if (w.id === 'W1') { vis = true; op = 1.0; pts = [[67.9,61.2],[71.5,61.2]]; }
+            if (w.id === 'W2') { vis = true; op = 1.0; pts = [[67.9,58.7],[71.5,58.7]]; }
+            if (w.id === 'W5') { vis = true; op = 1.0; pts = [[67.9,51.1],[71.5,51.1]]; }
+            if (w.id === 'R3') { vis = true; op = 1.0; pts = [[67.9,53.6],[71.8,53.6]]; }
+          }
+        }
+
+        if (!vis) continue;
+
+        if (selectedWire) {
+          op = (selectedWire === w.id) ? 1.0 : 0.16;
+        }
+
+        const isFocus = (selectedWire === w.id) || (!selectedWire && stepNum === w.step);
+        const wireG = el('g', { class: 'wire-group', opacity: op, style: 'cursor:pointer', onclick: `selectWire('${w.id}')` });
+        const pstr = ptsStr(pts);
+
+        // Dark outer casing
+        wireG.appendChild(el('polyline', {
+          points: pstr, fill: 'none', stroke: '#090d16',
+          'stroke-width': isFocus ? 6.2 : 4.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+        }));
+        // Inner color
+        const polyAttrs = {
+          points: pstr, fill: 'none', stroke: w.color,
+          'stroke-width': isFocus ? 3.8 : 2.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round'
+        };
+        if (w.dashed) polyAttrs['stroke-dasharray'] = w.futureOnly ? '7,5' : '6,3';
+        wireG.appendChild(el('polyline', polyAttrs));
+
+        // Endpoints
+        const pStart = pts[0], pEnd = pts[pts.length - 1];
+        if (!w.futureOnly) {
+          wireG.appendChild(el('circle', { cx: sx(pStart[0]), cy: sy(pStart[1]), r: 3.4, fill: w.color, stroke: '#fff', 'stroke-width': 1 }));
+          if (w.endM && stepNum >= 5) {
+            wireG.appendChild(el('rect', { x: sx(pEnd[0]) - 3.2, y: sy(pEnd[1]) - 3.2, width: 6.4, height: 6.4, fill: w.color, stroke: '#fff', 'stroke-width': 1 }));
+          } else {
+            wireG.appendChild(el('circle', { cx: sx(pEnd[0]), cy: sy(pEnd[1]), r: 3.4, fill: w.color, stroke: '#fff', 'stroke-width': 1 }));
+          }
+        }
+
+        // Step 7 future servo cable plug & callouts
+        if (w.id === 'S' && (stepNum === 7 || showAll)) {
+          wireG.appendChild(wRect(81.5, 28.0, 88.5, 41.6, { rx: 2, fill: '#78350f', stroke: '#fbbf24', 'stroke-width': 1.5 }));
+          const sLabels = [
+            { x: 64.5, y: 7.0, t: '从舵机前端底部钻过前螺丝柱下的隧道' },
+            { x: 68.8, y: 24.0, t: '向上折，贴着舵机右侧顶面往后走（远离舵盘转动区）' },
+            { x: 72.0, y: 42.0, t: '从扎带槽②翻过防捅隔墙' },
+            { x: 84.0, y: 34.0, t: '插上 3 根预留公头，扎带绑在扎带槽①' }
+          ];
+          for (const sl of sLabels) {
+            const tx = sx(sl.x), ty = sy(sl.y);
+            const bw = sl.t.length * 9.8 + 10;
+            wireG.appendChild(el('rect', { x: tx - bw/2, y: ty - 9, width: bw, height: 15, rx: 3, fill: '#18181b', opacity: 0.88, stroke: '#fbbf24', 'stroke-width': 0.8 }));
+            wireG.appendChild(el('text', { x: tx, y: ty + 2, 'text-anchor': 'middle', 'font-size': 9.2, 'font-weight': 600, fill: '#fef3c7' }, sl.t));
+          }
+        }
+
+        wg.appendChild(wireG);
+      }
+      svg.appendChild(wg);
+
+      // Step 1 or 6+: Magnet in lid (100.2, 55.75, Ø6)
+      if (stepNum === 1 || stepNum >= 6) {
+        const g = el('g');
+        g.appendChild(wCircle(100.2, 55.75, 6.0, { fill: '#ec4899', opacity: 0.35, stroke: '#f472b6', 'stroke-width': 1.8, 'stroke-dasharray': '3,2' }));
+        g.appendChild(el('text', { x: sx(97), y: sy(60.5), 'text-anchor': 'end', 'font-size': 10, 'font-weight': 700, fill: '#f472b6' }, '大盖磁铁（合盖正对 49E）'));
+        svg.appendChild(g);
+      }
+
+      // Step 6: Inner-cover outline (X 48.72..103.9, Y 4.05..59.89, tongue hole X 50.7..57.1, Y 8.33..36.9)
+      if (stepNum === 6 || showAll) {
+        const g = el('g', { opacity: stepNum === 6 ? 0.95 : 0.4 });
+        g.appendChild(wRect(48.72, 4.05, 103.9, 59.89, { rx: 3, fill: 'none', stroke: '#e2e8f0', 'stroke-width': 1.8, 'stroke-dasharray': '7,4' }));
+        g.appendChild(wRect(50.7, 8.33, 57.1, 36.9, { rx: 2, fill: 'none', stroke: '#e2e8f0', 'stroke-width': 1.4, 'stroke-dasharray': '4,3' }));
+        if (stepNum === 6) {
+          g.appendChild(el('text', { x: sx(76), y: sy(31), 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 700, fill: '#f8fafc' }, '尼龙内盖轮廓（今晚别粘死！）'));
+        }
+        svg.appendChild(g);
+      }
+    }
+
+    function renderHeightChart() {
+      const zsvg = document.getElementById('z-svg');
+      zsvg.innerHTML = '';
+      // Vertical scale Z = 0..45mm -> y = 192 down to 14
+      const zy = (z) => 192 - (z / 45) * 178;
+      // Axis line
+      zsvg.appendChild(el('line', { x1: 30, y1: zy(0), x2: 30, y2: zy(45), stroke: 'var(--border)', 'stroke-width': 1.5 }));
+      for (const t of [0, 15, 30, 45]) {
+        const y = zy(t);
+        zsvg.appendChild(el('line', { x1: 26, y1: y, x2: 332, y2: y, stroke: 'var(--border)', 'stroke-width': 0.7, 'stroke-dasharray': '2,3' }));
+        zsvg.appendChild(el('text', { x: 23, y: y + 3.5, 'text-anchor': 'end', 'font-size': 9.5, fill: 'var(--muted-foreground)' }, t + 'mm'));
+      }
+
+      const bars = [
+        { x: 38,  w: 66, z0: 3.0,   z1: 14.4,  c: '#0891b2', t: '电池+电源板', sub: '3~14.4' },
+        { x: 38,  w: 66, z0: 21.0,  z1: 25.0,  c: '#f59e0b', t: '舵机停放区', sub: '21~25' },
+        { x: 38,  w: 66, z0: 39.55, z1: 41.48, c: '#94a3b8', t: '内盖抬高台', sub: '39.5~41.5' },
+        { x: 112, w: 68, z0: 8.0,   z1: 9.6,   c: '#22c55e', t: 'ESP32板', sub: '8~9.6' },
+        { x: 112, w: 68, z0: 9.6,   z1: 31.2,  c: '#8b5cf6', t: '杜邦插头线', sub: '朝上到31.2', op: 0.45 },
+        { x: 188, w: 72, z0: 32.72, z1: 34.32, c: '#10b981', t: '霍尔板', sub: '32.7~34.3' },
+        { x: 188, w: 72, z0: 34.32, z1: 35.72, c: '#34d399', t: '49E头', sub: '到35.7' },
+        { x: 112, w: 148,z0: 37.75, z1: 39.75, c: '#cbd5e1', t: '主内盖 37.75~39.75', sub: '' },
+        { x: 266, w: 64, z0: 40.37, z1: 43.37, c: '#ec4899', t: '磁铁', sub: '40.4~43.4' },
+        { x: 38,  w: 292,z0: 41.8,  z1: 45.0,  c: '#d97706', t: '尼龙大盖 41.8~45.0 mm', sub: '', op: 0.55 }
+      ];
+
+      for (const b of bars) {
+        const y1 = zy(b.z1), h = Math.max(8, zy(b.z0) - y1);
+        zsvg.appendChild(el('rect', {
+          x: b.x, y: y1, width: b.w, height: h, rx: 3,
+          fill: b.c, opacity: b.op || 0.85, stroke: 'var(--background)', 'stroke-width': 0.8
+        }));
+        const lbl = b.sub ? `${b.t} (${b.sub})` : b.t;
+        if (h >= 12) {
+          zsvg.appendChild(el('text', {
+            x: b.x + b.w / 2, y: y1 + h / 2 + 3.2, 'text-anchor': 'middle',
+            'font-size': 8.5, 'font-weight': 700, fill: '#fff'
+          }, lbl));
+        } else {
+          zsvg.appendChild(el('text', {
+            x: b.x + b.w / 2, y: y1 - 2, 'text-anchor': 'middle',
+            'font-size': 8.5, 'font-weight': 700, fill: b.c
+          }, lbl));
+        }
+      }
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
