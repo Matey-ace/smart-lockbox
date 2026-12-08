@@ -6,6 +6,13 @@ firmware/smart_lockbox/build/
 *.partitions.bin
 *.bootloader.bin
 
+# Android build outputs
+android-app/.gradle/
+android-app/build/
+android-app/app/build/
+android-app/local.properties
+*.apk
+
 # Packaged archives
 dist/
 *.zip

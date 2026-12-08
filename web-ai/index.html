@@ -485,9 +485,50 @@ function updateStateUI(st) {
     : `📶 Wi-Fi ${tag} (${st.ip || document.getElementById('wifiHost').value})`;
 }
 
+let androidBleMode = false;
+
+window._onAndroidBleConnected = async (name) => {
+  clearInterval(wifiPollTimer);
+  transport = 'ble';
+  androidBleMode = true;
+  addSysMsg(`已通过手机原生蓝牙连接 ${name || 'SmartLockbox'}`);
+  await refreshStatus(false);
+};
+window._onAndroidBleDisconnected = () => {
+  if (transport === 'ble') {
+    transport = 'none';
+    androidBleMode = false;
+    latestNonce = '';
+    const b = document.getElementById('connBadge');
+    b.className = 'pill'; b.textContent = 'BLE 已断开';
+  }
+};
+window._onAndroidBleError = (msg) => {
+  const b = document.getElementById('connBadge');
+  b.className = 'pill'; b.textContent = '蓝牙连接失败';
+  addSysMsg('手机蓝牙提示: ' + msg);
+};
+window._onAndroidBleNotify = (txt) => {
+  try {
+    const obj = JSON.parse(txt);
+    updateStateUI(obj);
+    if (blePendingResolvers.length > 0) {
+      const fn = blePendingResolvers.shift();
+      fn(obj);
+    }
+  } catch (_) {}
+};
+
 async function connectBle() {
+  if (window.AndroidBLE) {
+    const b = document.getElementById('connBadge');
+    b.className = 'pill'; b.textContent = '🔵 正在扫描 SmartLockbox...';
+    addSysMsg('正在使用手机原生蓝牙扫描并连接 SmartLockbox...');
+    window.AndroidBLE.connect();
+    return;
+  }
   if (!navigator.bluetooth) {
-    return alert('当前浏览器不支持 Web Bluetooth，请使用桌面版 Chrome / Edge 或 Android Chrome。');
+    return alert('当前浏览器不支持 Web Bluetooth，请使用桌面版 Chrome / Edge 或安装打包的 APK。');
   }
   try {
     bleDevice = await navigator.bluetooth.requestDevice({
@@ -556,8 +597,13 @@ function writeBleWaitReply(obj, timeoutMs = 2500) {
     }
     blePendingResolvers.push(onReply);
     try {
-      const bytes = new TextEncoder().encode(JSON.stringify(obj));
-      await bleRxChar.writeValue(bytes);
+      const jsonStr = JSON.stringify(obj);
+      if (window.AndroidBLE && androidBleMode) {
+        if (!window.AndroidBLE.write(jsonStr)) throw new Error('android_ble_write_failed');
+      } else {
+        const bytes = new TextEncoder().encode(jsonStr);
+        await bleRxChar.writeValue(bytes);
+      }
     } catch (e) {
       clearTimeout(timer);
       const idx = blePendingResolvers.indexOf(onReply);
